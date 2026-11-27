@@ -669,28 +669,37 @@ export function buildSite(add, kit) {
   ground(add, ASPHALT, parallel.minX, parallel.maxX, west.minZ, west.maxZ);
   ground(add, ASPHALT, west.minX, parallel.minX, crossing.minZ, crossing.maxZ);
   for (const x of [parallel.minX - .04, parallel.maxX + .04]) add('box', '#f3ecd4', x, .229, (west.minZ + west.maxZ) / 2, .075, .018, west.maxZ - west.minZ);
-  for (let z = west.minZ + 1.5; z < west.maxZ; z += 3) {
-    if (z < crossing.minZ - 1 || z > crossing.maxZ + 1) add('box', '#dce0ce', (parallel.minX + parallel.maxX) / 2, LINE_Y, z, .075, .01, 1.2);
-  }
-  const vdl = { minX: 13.6, maxX: west.maxX, minZ: west.minZ, maxZ: west.maxZ };
-  ground(add, YARD, vdl.minX, vdl.maxX, vdl.minZ, vdl.maxZ);
+  // The yard is set well back from the parallel road: a strip of grass, a path of light brown tiles,
+  // and a wider lawn up to the fence, with a drive across it to the gate
+  const vdl = { minX: 26, maxX: west.maxX, minZ: west.minZ, maxZ: west.maxZ };
   const vdlGate = [crossing.minZ - 1, crossing.maxZ + 1];
+  const path = { minX: parallel.maxX + 2, maxX: parallel.maxX + 4.4 };
+  ground(add, VERGE, parallel.maxX, vdl.minX, west.minZ, west.maxZ);
+  ground(add, '#c9a97f', path.minX, path.maxX, west.minZ, west.maxZ, ROAD_Y);
+  // Joints between the tiles
+  add('box', '#b0906a', (path.minX + path.maxX) / 2, ROAD_Y + .011, (west.minZ + west.maxZ) / 2, .04, .002, west.maxZ - west.minZ);
+  for (let z = west.minZ + .6; z < west.maxZ; z += 1.2) {
+    if (z < vdlGate[0] || z > vdlGate[1]) add('box', '#b0906a', (path.minX + path.maxX) / 2, ROAD_Y + .011, z, path.maxX - path.minX, .002, .04);
+  }
+  ground(add, ASPHALT, parallel.maxX, vdl.minX, vdlGate[0], vdlGate[1], ROAD_Y + .004);
+  ground(add, YARD, vdl.minX, vdl.maxX, vdl.minZ, vdl.maxZ);
   fenceLine(add, 'z', vdl.minX - .1, vdl.minZ, vdl.maxZ, [vdlGate]);
-  const office = site({ kind: 'building', bounds: { minX: 15, maxX: 31, minZ: -6.5, maxZ: 4.5 } });
-  const factory = site({ kind: 'building', bounds: { minX: 15, maxX: 63, minZ: west.minZ + 2.5, maxZ: -9.5 } });
+  const front = vdl.minX + 1.4;
+  const office = site({ kind: 'building', bounds: { minX: front, maxX: front + 16, minZ: -6.5, maxZ: 4.5 } });
+  const factory = site({ kind: 'building', bounds: { minX: front, maxX: 64.4, minZ: west.minZ + 2.5, maxZ: -9.5 } });
   // Set back from the crossing, so it doesn't hide the crossing and the VDL sign at the gate
-  const factoryNorth = site({ kind: 'building', bounds: { minX: 17, maxX: 63, minZ: crossing.maxZ + 2, maxZ: west.maxZ - 2.5 } });
+  const factoryNorth = site({ kind: 'building', bounds: { minX: front + 2, maxX: 64.4, minZ: crossing.maxZ + 2, maxZ: west.maxZ - 2.5 } });
   vdlOffice(add, office);
   vdlHall(add, factory);
   vdlHall(add, factoryNorth);
   for (const lot of [office, factory, factoryNorth]) lot.blockBounds = vdl;
   for (const z of [-3.6, 2.4]) {
-    for (let x = 34; x < vdl.maxX - 2; x += 2.6) {
+    for (let x = office.maxX + 3; x < vdl.maxX - 2; x += 2.6) {
       add('box', '#eeeeea', x - 1.3, LINE_Y, z, .07, .01, 4.2);
       if (random() < .65) parkedCar(add, x, z, Math.PI / 2, carColors[Math.floor(random() * carColors.length)]);
     }
   }
-  vdlPylon(add, 13, vdlGate[0] - .6);
+  vdlPylon(add, vdl.minX - .6, vdlGate[0] - .6);
 
   return { lots, lights };
 }
