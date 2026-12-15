@@ -78,7 +78,7 @@ Vue.createApp({
       routeA: [],
       routeB: [],
       stopName: '',
-      error: null
+      hasError: false
     }
   },
   computed: {
@@ -120,12 +120,12 @@ Vue.createApp({
       fetch(url, options)
         .then((response) => {
           if (!response.ok) {
-            return response.json()
-              .then((data) => { this.error = data.error ?? 'Onbekende fout'; })
-              .catch(() => { this.error = `HTTP ${response.status}`; });
+            return response.text().then((body) => {
+              throw new Error(`HTTP ${response.status}: ${body.slice(0, 500)}`);
+            });
           }
           return response.json().then((data) => {
-            this.error = null;
+            this.hasError = false;
             // Stop area responses are nested under the area code, timing point responses are not
             const stops = data[stopAreaCode] ?? data;
             const availableIds = Object.keys(stops);
@@ -147,8 +147,7 @@ Vue.createApp({
             });
 
             if (!hasStop) {
-              this.error = 'Geen vertrektijden gevonden voor deze halte.';
-              return;
+              throw new Error(`No stops in response: ${JSON.stringify(data).slice(0, 500)}`);
             }
 
             // Auto-enable crowdedMode when every displayed departure is delayed
@@ -162,8 +161,10 @@ Vue.createApp({
             // we could add a bus to the animation data to show it arriving and going to the destination.
           });
         })
-        .catch((err) => {
-          this.error = err.message ?? 'Verbindingsfout';
+        .catch((error) => {
+          // The screen shows a friendly message (see index.html), the details are only useful to developers
+          console.error(`Could not load departures from ${url}:`, error);
+          this.hasError = true;
         })
         .finally(() => resolveFirstDataLoad());
     }
