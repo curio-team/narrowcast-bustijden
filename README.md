@@ -26,7 +26,11 @@ Met `routeA` en `routeB` bepaal je de volgorde van de twee haltes:
 ?stopAreaCode=BdLov&routeA=72001080&routeB=72001330
 ```
 
-De haltegebied- en haltecodes vind je bij [OVapi](http://v0.ovapi.nl/stopareacode).
+De haltegebiedcodes vind je bij [OVapi](http://v0.ovapi.nl/stopareacode), de haltecodes bij [OVapi](http://v0.ovapi.nl/tpc).
+
+OVapi koppelt niet elke halte aan een haltegebied. Krijg je geen vertrektijden? Geef dan zowel `routeA` als `routeB` mee: de tijden worden dan rechtstreeks per halte opgehaald. Voor `BdOud` en `BdLov` gebeurt dit automatisch.
+
+[`proxy.php`](./proxy.php) staat los van de site op `bustijden.curio.codes`. Zet wijzigingen aan dat bestand daar apart online.
 
 ## Weergave
 

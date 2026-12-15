@@ -5,6 +5,11 @@ function sortPasses(passes) {
     );
 }
 
+// OVapi sometimes prefixes the town: "Breda, Oude Baan" becomes "Oude Baan"
+function formatStopName(name) {
+  return name.replace(/^[^,]+,\s*/, '');
+}
+
 function isLocalhost() {
   return window.location.hostname === 'localhost'
     || window.location.hostname === '127.0.0.1';
@@ -17,6 +22,16 @@ if (new URLSearchParams(window.location.search).get('background') === '1') {
 
 let currentBusAnimationId = 0;
 let stopAreaCode = 'BdOud';
+
+// Timing points (one per direction) of our stops. OVapi no longer links these to their stop area,
+// so requesting the stop area returns nothing. Requesting the timing points directly still works.
+// The first is routeA: the top board, next to the shelter in the scene. The second is routeB: the
+// bottom board, at the stop across the road.
+const stopAreaTimingPoints = {
+  BdOud: ['72000810', '72000640'],
+  BdLov: ['72001080', '72001330'],
+};
+
 const busAnimationData = new Map();
 
 // Settles once the first API response was handled, so the first bus cycle knows about crowdedMode
@@ -75,7 +90,18 @@ Vue.createApp({
         stopAreaCode = urlParams.get('stopAreaCode');
       }
 
-      let url = 'https://bustijden.curio.codes/?stopAreaCode=' + stopAreaCode;
+      const knownIds = stopAreaTimingPoints[stopAreaCode] ?? [];
+      const routeIds = [
+        urlParams.get('routeA') ?? knownIds[0],
+        urlParams.get('routeB') ?? knownIds[1],
+      ];
+
+      let url = 'https://bustijden.curio.codes/?stopAreaCode=' + encodeURIComponent(stopAreaCode);
+
+      if (routeIds.every(Boolean)) {
+        url += '&timingPointCodes=' + routeIds.map(encodeURIComponent).join(',');
+      }
+
       const options = {
         method: 'GET'
       }
@@ -83,7 +109,7 @@ Vue.createApp({
       if (isLocalhost()) {
         // Note that you will have to open this URL in the browser and accept the risk
         // before it will load the data.
-        url = 'http://v0.ovapi.nl/stopareacode/' + stopAreaCode;
+        url = 'http://v0.ovapi.nl/tpc/' + routeIds.join(',');
 
         // If you want live data, comment the line below. We use this static data during
         // development to prevent hitting any API rate limit.
@@ -100,35 +126,29 @@ Vue.createApp({
           }
           return response.json().then((data) => {
             this.error = null;
-            // routeA is the top board, next to the shelter in the scene; routeB the bottom board, at the
-            // stop across the road
-            const routes = {
-              routeA: {
-                id: 72000810,
-              },
-              routeB: {
-                id: 72000640,
-              }
-            };
+            // Stop area responses are nested under the area code, timing point responses are not
+            const stops = data[stopAreaCode] ?? data;
+            const availableIds = Object.keys(stops);
+            let hasStop = false;
 
-            let index = 0;
+            ['routeA', 'routeB'].forEach((route, index) => {
+              // Without a known ID, deduce it by looking at the data keys
+              const routeData = stops[routeIds[index] ?? availableIds[index]];
 
-            for (const route in routes) {
-              if (urlParams.has(route)) {
-                const routeId = urlParams.get(route);
-                routes[route].id = routeId;
-              } else if (urlParams.has('stopAreaCode')) {
-                // Deduce the route ID's by looking at the data keys
-                const keys = Object.keys(data[stopAreaCode]);
-                routes[route].id = keys[index];
+              // OVapi leaves out stops it has no data for, the other direction can still be shown
+              if (!routeData?.Stop) {
+                this[route] = [];
+                return;
               }
 
-              const routeData = data[stopAreaCode][routes[route].id];
+              hasStop = true;
+              this.stopName = formatStopName(routeData.Stop.TimingPointName);
+              this[route] = sortPasses(routeData.Passes ?? {});
+            });
 
-              this.stopName = routeData.Stop.TimingPointName;
-              this[route] = sortPasses(routeData.Passes);
-
-              index++;
+            if (!hasStop) {
+              this.error = 'Geen vertrektijden gevonden voor deze halte.';
+              return;
             }
 
             // Auto-enable crowdedMode when every displayed departure is delayed

@@ -16,12 +16,25 @@ if ($http_origin === GITHUB_PAGES || substr($http_origin, 0, strlen(LOCALHOST)) 
     exit;
 }
 
-$url = 'http://v0.ovapi.nl/stopareacode/';
+$url = 'http://v0.ovapi.nl/';
 
-if (isset($_GET['stopAreaCode'])) {
-    $url .= urlencode($_GET['stopAreaCode']);
+if (isset($_GET['timingPointCodes'])) {
+    // Comma separated stop codes, e.g. 72000640,72000810. Takes precedence over stopAreaCode,
+    // because OVapi doesn't link every stop to a stop area.
+    $timingPointCodes = $_GET['timingPointCodes'];
+
+    if (!is_string($timingPointCodes) || !preg_match('/^\d{1,10}(,\d{1,10}){0,9}$/D', $timingPointCodes)) {
+        http_response_code(400);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Ongeldige haltecode']);
+        exit;
+    }
+
+    $url .= 'tpc/' . $timingPointCodes;
+} elseif (isset($_GET['stopAreaCode'])) {
+    $url .= 'stopareacode/' . urlencode($_GET['stopAreaCode']);
 } else {
-    $url .= 'BdOud';
+    $url .= 'stopareacode/BdOud';
 }
 
 $ch = curl_init();
